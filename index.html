@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#1C1B29">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>告白ノベルゲーム</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* このファイルは編集不要です。シナリオと画像は scenario.js で設定します */
+:root{
+  --night:#1C1B29;                    /* 画面のベース色 */
+  --window:rgba(24,23,36,.76);        /* テキストウインドウの地の色（最後の数字が透明度） */
+  --line:rgba(238,232,222,.32);       /* 枠線 */
+  --washi:#EEE8DE;                    /* 本文の文字色 */
+  --rose:#D3A9B1;                     /* ヒロインの名前・ハート */
+  --mist:#AEB8D2;                     /* 主人公の名前 */
+  --indigo:#3A3F7A;
+  --dusk:#E9C3A6;
+  --safe-t:env(safe-area-inset-top,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--night);overflow:hidden;overscroll-behavior:none}
+body{
+  font-family:"Shippori Mincho","Hiragino Mincho ProN","Yu Mincho","YuMincho","Noto Serif JP","Noto Serif CJK JP",serif;
+  color:var(--washi);
+  -webkit-user-select:none;user-select:none;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+  font-feature-settings:"palt" 0;
+}
+#app{position:fixed;inset:0;display:grid;place-items:center}
+#stage{
+  position:relative;overflow:hidden;
+  width:min(100vw, calc(100vh * 9 / 16));
+  width:min(100vw, calc(100dvh * 9 / 16));
+  height:100vh;height:100dvh;
+  container-type:size;
+  cursor:pointer;
+  font-size:clamp(15px, 4.3cqw, 19px);
+}
+
+/* ---- 背景 ---- */
+#bg{
+  position:absolute;inset:0;
+  background:center/cover no-repeat;
+  transition:filter .8s, opacity .4s;
+}
+#bg.placeholder{background-image:linear-gradient(170deg,var(--indigo) 0%,#7A6B94 55%,var(--dusk) 100%)}
+#bgLabel{
+  position:absolute;top:calc(58px + var(--safe-t));left:14px;right:48%;
+  font-size:.65em;line-height:1.5;color:rgba(255,255,255,.75);letter-spacing:.04em;
+}
+
+/* ---- 立ち絵 ---- */
+#chara{
+  position:absolute;left:50%;bottom:0;transform:translateX(-50%);
+  height:80%;max-width:100%;object-fit:contain;object-position:bottom;
+  pointer-events:none;transition:filter .8s, opacity .25s;
+}
+#chara.fade{opacity:0}
+
+/* ---- 好感度ハート ---- */
+#hearts{
+  position:absolute;top:calc(12px + var(--safe-t));left:12px;
+  display:flex;gap:5px;padding:7px 11px;border-radius:3px;
+  background:rgba(24,23,36,.45);
+}
+#hearts svg{width:1.05em;height:1.05em;display:block}
+#hearts path{fill:none;stroke:rgba(238,232,222,.8);stroke-width:1.5;transition:fill .6s}
+#hearts .on path{fill:var(--rose);stroke:var(--rose)}
+#hearts .pop{animation:pop .8s ease-out}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.3)}100%{transform:scale(1)}}
+
+/* ---- テキストウインドウ ---- */
+#textbox{
+  position:absolute;left:10px;right:10px;bottom:calc(12px + var(--safe-b));
+  min-height:8.4em;padding:1.1em 1.35em 1.3em;
+  background:var(--window);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  border:1px solid var(--line);
+  border-radius:3px;
+}
+#textbox::before{               /* 内側の細い二重枠 */
+  content:"";position:absolute;inset:4px;pointer-events:none;
+  border:1px solid rgba(238,232,222,.12);border-radius:2px;
+}
+#nameTag{
+  display:inline-block;margin-bottom:.55em;padding:0 .2em .25em 0;
+  font-size:.9em;font-weight:700;letter-spacing:.14em;color:var(--rose);
+  border-bottom:1px solid currentColor;
+}
+#nameTag.hero{color:var(--mist)}
+#text{line-height:2;letter-spacing:.05em;white-space:pre-wrap;font-weight:500;min-height:4em}
+#nextMark{
+  position:absolute;right:1.2em;bottom:.75em;color:rgba(238,232,222,.6);font-size:.65em;
+  animation:breathe 2.2s ease-in-out infinite;
+}
+@keyframes breathe{50%{opacity:.2}}
+
+/* ---- 選択肢 ---- */
+#choices{
+  position:absolute;left:9%;right:9%;top:14%;bottom:calc(10.5em + 12px + var(--safe-b));
+  display:flex;flex-direction:column;justify-content:center;gap:.8em;
+}
+#choices button{
+  font:inherit;font-weight:600;color:var(--washi);letter-spacing:.06em;
+  padding:1em 1.1em;border-radius:3px;
+  background:var(--window);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  border:1px solid var(--line);
+  cursor:pointer;line-height:1.6;
+  transition:background .2s, border-color .2s;
+  animation:fadeIn .5s ease-out backwards;
+}
+#choices button:nth-child(2){animation-delay:.1s}
+#choices button:nth-child(3){animation-delay:.2s}
+#choices button:nth-child(4){animation-delay:.3s}
+#choices button:active{background:rgba(211,169,177,.3);border-color:var(--rose)}
+#choices button:focus-visible,.screen button:focus-visible{outline:2px solid var(--rose);outline-offset:3px}
+
+/* ---- 各種画面 ---- */
+.screen{position:absolute;inset:0;display:flex;flex-direction:column}
+[hidden]{display:none!important}
+
+#titleScreen{
+  background:linear-gradient(to bottom, rgba(28,27,41,0) 45%, rgba(28,27,41,.7) 100%);
+  align-items:flex-end;justify-content:space-between;
+  padding:calc(28px + var(--safe-t)) 7% calc(32px + var(--safe-b));
+}
+#gameTitle{
+  writing-mode:vertical-rl;
+  font-size:clamp(32px, 11.5cqw, 56px);font-weight:800;line-height:1.35;letter-spacing:.14em;
+  color:var(--washi);white-space:pre-line;
+  text-shadow:0 2px 16px rgba(20,19,30,.55);
+}
+.tapHint{
+  align-self:center;color:var(--washi);font-weight:500;font-size:.9em;letter-spacing:.2em;
+  animation:breathe 2.4s ease-in-out infinite;
+}
+
+#overScreen,#clearScreen{
+  align-items:center;justify-content:center;gap:1.2em;text-align:center;padding:0 10%;
+  animation:fadeIn .9s ease-out;
+}
+#overScreen{background:rgba(20,19,30,.74)}
+#clearScreen{background:linear-gradient(to bottom, rgba(28,27,41,.15), rgba(28,27,41,.72))}
+.screen h2{font-size:clamp(28px,10cqw,46px);font-weight:700;letter-spacing:.12em;color:var(--washi)}
+#clearScreen h2{text-shadow:0 2px 16px rgba(20,19,30,.5)}
+.screen p{line-height:2;letter-spacing:.05em;white-space:pre-wrap}
+.btns{display:flex;flex-direction:column;gap:.7em;width:100%;margin-top:1.2em}
+.screen button{
+  font:inherit;font-weight:600;letter-spacing:.08em;padding:.9em;border-radius:3px;cursor:pointer;
+  border:1px solid var(--washi);background:var(--washi);color:var(--night);
+}
+.screen button.sub{background:transparent;color:var(--washi);border-color:var(--line)}
+#stage.is-over #bg,#stage.is-over #chara{filter:grayscale(1) brightness(.7)}
+@keyframes fadeIn{from{opacity:0}}
+
+#errorBox{
+  position:absolute;inset:auto 12px calc(12px + var(--safe-b));padding:1em;border-radius:3px;
+  background:#fff;color:#B00020;font-size:.8em;line-height:1.6;white-space:pre-wrap;
+}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <main id="stage" aria-live="polite">
+    <div id="bg" class="placeholder"><span id="bgLabel"></span></div>
+    <img id="chara" alt="" hidden>
+    <div id="hearts" hidden></div>
+
+    <section id="textbox" hidden>
+      <div id="nameTag" hidden></div>
+      <p id="text"></p>
+      <span id="nextMark" hidden>▼</span>
+    </section>
+
+    <div id="choices" hidden></div>
+
+    <div id="titleScreen" class="screen">
+      <h1 id="gameTitle"></h1>
+      <p class="tapHint">タップしてはじめる</p>
+    </div>
+
+    <div id="overScreen" class="screen" hidden>
+      <h2 id="overTitle"></h2>
+      <p id="overText"></p>
+      <div class="btns">
+        <button data-act="retry">もう一度挑戦する</button>
+        <button data-act="title" class="sub">タイトルへ戻る</button>
+      </div>
+    </div>
+
+    <div id="clearScreen" class="screen" hidden>
+      <h2 id="clearTitle"></h2>
+      <p id="clearText"></p>
+      <div class="btns">
+        <button data-act="retry">もう一度遊ぶ</button>
+        <button data-act="title" class="sub">タイトルへ戻る</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="scenario.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const stage = $("stage");
+
+  if (!window.SCENARIO || !window.GAME_CONFIG || !window.CHARACTERS || !window.BACKGROUNDS) {
+    showError("scenario.js が読み込めませんでした。\nindex.html と同じフォルダに scenario.js があるか、書き間違い（カンマや括弧の閉じ忘れ）がないか確認してください。");
+    return;
+  }
+
+  const C = Object.assign({ requiredCorrect: 5, shuffleChoices: true, textSpeed: 40 }, window.GAME_CONFIG);
+  const CH = window.CHARACTERS, BG = window.BACKGROUNDS, SC = window.SCENARIO;
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const goal = Math.min(C.requiredCorrect, SC.episodes.length);
+  if (SC.episodes.length < C.requiredCorrect) {
+    console.warn(`エピソード数(${SC.episodes.length})が requiredCorrect(${C.requiredCorrect})より少ないため、${goal}回正解でクリアになります。`);
+  }
+
+  /* ---------- 共通ユーティリティ ---------- */
+  const fill = s => String(s ?? "").replace(/\{(\w+)\}/g, (m, k) => CH[k]?.name ?? m);
+  const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const imgCache = {};
+  const loadImage = src => imgCache[src] ??= new Promise(r => {
+    if (!src) return r(false);
+    const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = src;
+  });
+  function showError(msg) {
+    const b = document.createElement("div"); b.id = "errorBox"; b.textContent = msg; stage.appendChild(b);
+  }
+
+  // 画像が無いときの仮立ち絵
+  function placeholderChara(label) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 600">
+      <g fill="rgba(255,248,251,.82)" stroke="#3A3F7A" stroke-width="4">
+        <circle cx="150" cy="130" r="70"/>
+        <path d="M60 600 C60 330 100 230 150 230 C200 230 240 330 240 600 Z"/>
+      </g>
+      <text x="150" y="400" text-anchor="middle" font-size="28" font-family="sans-serif" fill="#3A3F7A">${label}</text>
+    </svg>`;
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  /* ---------- 表示 ---------- */
+  let bgToken = 0, faceToken = 0, currentFace = null;
+
+  function setBg(key) {
+    if (!key) return;
+    const src = BG[key], my = ++bgToken;
+    loadImage(src).then(ok => {
+      if (my !== bgToken) return;
+      const bg = $("bg");
+      bg.classList.toggle("placeholder", !ok);
+      bg.style.backgroundImage = ok ? `url("${src}")` : "";
+      $("bgLabel").textContent = ok ? "" : `背景「${key}」：${src || "未設定"}`;
+    });
+  }
+
+  function setFace(face) {
+    if (!face || face === currentFace) return;
+    currentFace = face;
+    const img = $("chara");
+    if (face === "hide") { faceToken++; img.hidden = true; return; }
+    const src = CH.heroine?.faces?.[face], my = ++faceToken;
+    loadImage(src).then(ok => {
+      if (my !== faceToken) return;
+      img.src = ok ? src : placeholderChara(`${CH.heroine?.name ?? ""}（${face}）`);
+      img.hidden = false;
+    });
+  }
+
+  function renderHearts(popIndex = -1) {
+    const h = $("hearts"); h.innerHTML = "";
+    for (let i = 0; i < goal; i++) {
+      const s = document.createElement("span");
+      if (i < correct) s.className = "on";
+      if (i === popIndex) s.classList.add("pop");
+      s.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.1 1.7-1.9 3.2-3.1 5.3-3.1 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg>';
+      h.appendChild(s);
+    }
+    h.setAttribute("aria-label", `好感度 ${correct} / ${goal}`);
+  }
+
+  /* ---------- 文字送り ---------- */
+  let typingTimer = null, fullText = "";
+
+  function typeText(str) {
+    clearInterval(typingTimer);
+    fullText = str;
+    const t = $("text"); t.textContent = "";
+    $("nextMark").hidden = true;
+    if (C.textSpeed <= 0 || reduceMotion) return finishTyping();
+    const chars = [...str]; let i = 0;
+    typingTimer = setInterval(() => {
+      t.textContent += chars[i++];
+      if (i >= chars.length) finishTyping();
+    }, C.textSpeed);
+  }
+  function finishTyping() {
+    clearInterval(typingTimer); typingTimer = null;
+    $("text").textContent = fullText;
+    $("nextMark").hidden = mode !== "talk";
+  }
+
+  /* ---------- 会話の進行 ---------- */
+  let mode = "title", queue = [], onDone = null;
+  let correct = 0, pool = [], epIndex = 0;
+
+  function playLines(lines, done) {
+    queue = [...(lines || [])];
+    onDone = done;
+    mode = "talk";
+    $("textbox").hidden = false;
+    advance();
+  }
+
+  function advance() {
+    if (typingTimer) return finishTyping();
+    if (!queue.length) { const d = onDone; onDone = null; return d && d(); }
+    const line = queue.shift();
+    if (line.bg) setBg(line.bg);
+    if (line.face) setFace(line.face);
+    const tag = $("nameTag");
+    const who = line.speaker && line.speaker !== "narration" ? CH[line.speaker]?.name ?? line.speaker : "";
+    tag.hidden = !who;
+    tag.textContent = who;
+    tag.classList.toggle("hero", line.speaker === "hero");
+    typeText(fill(line.text));
+  }
+
+  function playEpisode() {
+    const ep = pool[epIndex];
+    if (ep.bg) setBg(ep.bg);
+    playLines(ep.lines, () => showChoices(ep));
+  }
+
+  function showChoices(ep) {
+    mode = "choice";
+    $("nextMark").hidden = true;
+    const box = $("choices"); box.innerHTML = "";
+    const list = C.shuffleChoices ? shuffle(ep.choices) : ep.choices;
+    list.forEach(ch => {
+      const b = document.createElement("button");
+      b.textContent = fill(ch.text);
+      b.addEventListener("click", e => { e.stopPropagation(); choose(ch); });
+      box.appendChild(b);
+    });
+    box.hidden = false;
+  }
+
+  function choose(ch) {
+    $("choices").hidden = true;
+    if (ch.correct) {
+      correct++;
+      renderHearts(correct - 1);
+      playLines(ch.reaction, () => {
+        epIndex++;
+        epIndex < pool.length ? playEpisode() : playLines(SC.ending, showClear);
+      });
+    } else {
+      playLines(ch.reaction, () => showGameOver(ch));
+    }
+  }
+
+  /* ---------- 画面切り替え ---------- */
+  function hideAll() {
+    ["titleScreen", "overScreen", "clearScreen", "choices", "textbox", "hearts"].forEach(id => $(id).hidden = true);
+    stage.classList.remove("is-over");
+    clearInterval(typingTimer); typingTimer = null;
+  }
+
+  function showTitle() {
+    hideAll();
+    mode = "title";
+    currentFace = null;
+    $("gameTitle").textContent = fill(C.title);
+    setBg(C.titleBackground);
+    setFace(C.titleFace || "hide");
+    $("titleScreen").hidden = false;
+  }
+
+  function startGame() {
+    hideAll();
+    correct = 0; epIndex = 0;
+    pool = shuffle(SC.episodes).slice(0, goal);
+    renderHearts();
+    $("hearts").hidden = false;
+    playLines(SC.opening, playEpisode);
+  }
+
+  function showGameOver(ch) {
+    mode = "over";
+    $("textbox").hidden = true;
+    stage.classList.add("is-over");
+    $("overTitle").textContent = fill(C.gameOverTitle);
+    $("overText").textContent = fill(ch.gameOverText || C.gameOverText);
+    $("overScreen").hidden = false;
+    $("overScreen").querySelector("button").focus({ preventScroll: true });
+  }
+
+  function showClear() {
+    mode = "clear";
+    $("textbox").hidden = true;
+    $("clearTitle").textContent = fill(C.clearTitle);
+    $("clearText").textContent = fill(C.clearText);
+    $("clearScreen").hidden = false;
+    $("clearScreen").querySelector("button").focus({ preventScroll: true });
+  }
+
+  /* ---------- 入力 ---------- */
+  stage.addEventListener("click", () => {
+    if (mode === "title") startGame();
+    else if (mode === "talk") advance();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    if (mode === "title") { e.preventDefault(); startGame(); }
+    else if (mode === "talk") { e.preventDefault(); advance(); }
+  });
+  document.querySelectorAll("[data-act]").forEach(b => b.addEventListener("click", e => {
+    e.stopPropagation();
+    b.dataset.act === "retry" ? startGame() : showTitle();
+  }));
+
+  /* ---------- 起動 ---------- */
+  // 画像を先読みして、切り替え時のちらつきを防ぐ
+  Object.values(BG).forEach(loadImage);
+  Object.values(CH.heroine?.faces || {}).forEach(loadImage);
+  showTitle();
+})();
+</script>
+</body>
+</html>
